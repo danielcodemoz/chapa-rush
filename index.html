@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="pt-MZ">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="icon" href="favicon.ico" sizes="any">
+<title>Chapa Rush · DanielPro Labs</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-user-select:none;user-select:none}
+body{font:15px/1.5 system-ui,sans-serif;background:radial-gradient(circle at 50% 20%,#27405c,#0b111c);color:#fff;height:100dvh;overflow:hidden;display:grid;place-items:center;touch-action:none}
+#wrap{position:relative;width:min(100vw,62dvh);height:100dvh;box-shadow:0 0 80px #000a}
+canvas{width:100%;height:100%;display:block}
+#hud{position:absolute;top:10px;left:10px;right:10px;display:flex;justify-content:space-between;gap:8px;pointer-events:none}
+.pill{background:#000a;border-radius:99px;padding:6px 14px;font-weight:700}
+#pause{pointer-events:auto}
+button{font:inherit;color:inherit;border:1px solid #ffffff33;background:#ffffff18;border-radius:14px;padding:10px 16px;cursor:pointer}
+button.on{background:#ffc43d;color:#231700;border-color:#ffc43d}
+#menu{position:absolute;inset:0;background:#08111ddd;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:20px}
+#menu[hidden]{display:none}
+h1{font-size:clamp(34px,11vw,52px);line-height:1;color:#ffc43d;font-style:italic;text-shadow:0 5px 0 #b3421f}
+.row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+#go{font-size:20px;font-weight:800;background:#1fb877;border:0;padding:14px 44px}
+#help{font-size:13px;opacity:.7;max-width:320px}
+</style>
+</head>
+<body>
+<div id="wrap">
+<canvas id="cv" aria-label="Chapa Rush"></canvas>
+<div id="hud"><span class="pill" id="score">0</span><span class="pill" id="best"></span><button class="pill" id="pause">❚❚</button></div>
+<div id="menu">
+<h1>CHAPA<br>RUSH</h1><p id="msg"></p>
+<div class="row" id="levels"></div>
+<button id="go"></button>
+<p id="help"></p>
+<button id="lang">EN</button>
+</div>
+</div>
+<script>
+const T={pt:{intro:'Conduza o chapa pelas ruas de Maputo!',go:'Arrancar',again:'Jogar outra vez',cont:'Continuar',over:'Bateu! Pontuação: ',rec:'🏆 Novo recorde: ',paused:'Em pausa',best:'Recorde ',levels:['Fácil','Médio','Difícil'],help:'Setas ou A/D para mudar de faixa; P para pausa. No telemóvel, toque à esquerda ou à direita. Circula-se pela esquerda! Apanhe passageiros (+50).'},
+en:{intro:'Drive the chapa through the streets of Maputo!',go:'Start',again:'Play again',cont:'Resume',over:'Crash! Score: ',rec:'🏆 New record: ',paused:'Paused',best:'Best ',levels:['Easy','Medium','Hard'],help:'Arrows or A/D to change lane; P to pause. On a phone, tap left or right. Traffic keeps left! Pick up passengers (+50).'}};
+// k0/k1: ritmo inicial/máximo · gap: segundos entre filas · max: carros por fila
+const LV=[{k0:.8,k1:1.15,gap:1.25,max:1},{k0:1,k1:1.4,gap:1,max:2},{k0:1.1,k1:1.65,gap:.95,max:3}];
+const $=s=>document.querySelector(s),cv=$('#cv'),g=cv.getContext('2d');
+const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
+let lang=store.get('lang')||'pt',level=+(store.get('chapa-level')??1),state='menu',H=700,result=null;
+const W=400,LW=90,laneX=i=>20+LW*i+LW/2,R=n=>Math.random()*n|0;
+let me,cars,folk,score,world,nextRow,safe,k,road=0;
+const best=()=>+store.get('chapa-best-'+level)||0;
+function reset(){me={lane:1,x:laneX(1)};cars=[];folk=[];score=0;world=0;nextRow=2.2;safe=1;k=LV[level].k0}
+function spawn(){
+  const L=LV[level];
+  while(nextRow<world+3){
+    safe=Math.max(0,Math.min(3,safe+R(3)-1));   // há sempre uma faixa livre, vizinha da anterior
+    const free=[0,1,2,3].filter(i=>i!==safe).sort(()=>Math.random()-.5);
+    for(const lane of free.slice(0,1+R(L.max)))cars.push({lane,at:nextRow,v:lane<2?290:420,type:R(5)?0:1,color:['#e63946','#457b9d','#adb5bd','#2a9d8f','#8338ec','#222'][R(6)]});
+    const step=Math.max(L.gap,.7*k);
+    if(Math.random()<.3)folk.push({lane:safe,at:nextRow+step/2,v:290});
+    nextRow+=step;
+  }
+}
+const py=()=>H-130,yOf=o=>py()-o.v*(o.at-world);
+function update(dt){
+  const L=LV[level];k=Math.min(L.k1,L.k0+world*.008);
+  world+=dt*k;road=(road+dt*k*360)%80;score+=dt*k*10;
+  spawn();
+  me.x+=(laneX(me.lane)-me.x)*Math.min(1,dt*18);
+  for(const c of cars){const len=c.type?130:92;if(Math.abs(yOf(c)-py())<(len+96)/2-20&&Math.abs(laneX(c.lane)-me.x)<52)return end()}
+  folk=folk.filter(f=>{const y=yOf(f);if(Math.abs(y-py())<55&&Math.abs(laneX(f.lane)-me.x)<45){score+=50;return false}return y<H+60});
+  cars=cars.filter(c=>yOf(c)<H+150);
+}
+function box(x,y,w,h,r,f){g.fillStyle=f;g.beginPath();g.roundRect(x,y,w,h,r);g.fill()}
+function vehicle(x,y,w,h,color,down,chapa){
+  g.save();g.translate(x,y);if(down)g.rotate(Math.PI);
+  box(-w/2+5,-h/2+7,w,h,13,'#0005');
+  for(const sx of[-w/2-3,w/2-6])for(const sy of[-h/2+13,h/2-33])box(sx,sy,9,20,3,'#111');
+  box(-w/2,-h/2,w,h,13,color);
+  box(-w/2+6,-h/2+14,w-12,18,5,'#163047');
+  box(-w/2+7,h/2-17,w-14,9,3,'#163047');
+  if(chapa){g.fillStyle='#1565c0';g.fillRect(-w/2,-h/2+36,7,h-58);g.fillRect(w/2-7,-h/2+36,7,h-58);
+    box(-w/2+11,-h/2+40,w-22,h-66,6,'#dfe6ee');
+    ['#c97b3d','#2a9d8f','#e63946'].forEach((c,i)=>box(-18+i*6-(i%2)*4,-h/2+44+i*9,26,10,3,c)); // bagagem no tejadilho
+  }else box(-w/2+8,-h/2+38,w-16,h-62,7,'#ffffff30');
+  for(const sx of[-w/2+6,w/2-18]){box(sx,-h/2+2,12,6,2,'#fff6b0');box(sx,h/2-7,12,5,2,'#ff2d2d')}
+  g.restore();
+}
+function draw(){
+  const s=cv.width/W;g.setTransform(s,0,0,s,0,0);
+  g.fillStyle='#c2a57a';g.fillRect(0,0,W,H);g.fillStyle='#3a3f47';g.fillRect(20,0,360,H);
+  g.fillStyle='#eee';g.fillRect(22,0,4,H);g.fillRect(374,0,4,H);
+  g.fillStyle='#ffc43d';g.fillRect(196,0,3,H);g.fillRect(202,0,3,H);
+  g.fillStyle='#ffffffaa';for(let y=road-80;y<H;y+=80){g.fillRect(108,y,4,42);g.fillRect(288,y,4,42)}
+  for(let y=road*1-80,i=0;y<H+80;y+=160,i++)for(const x of[8,392]){g.fillStyle='#2f6b3a';g.beginPath();g.arc(x,y+(x>200?80:0),17,0,7);g.fill();g.fillStyle='#d9481f';g.beginPath();g.arc(x+4,y+(x>200?76:-4),7,0,7);g.fill()}
+  for(const f of folk){const x=laneX(f.lane),y=yOf(f);g.fillStyle='#1fb87755';g.beginPath();g.arc(x,y,27,0,7);g.fill();box(x-10,y-2,20,22,8,'#ffc43d');g.fillStyle='#6b4028';g.beginPath();g.arc(x,y-11,9,0,7);g.fill()}
+  for(const c of cars)vehicle(laneX(c.lane),yOf(c),c.type?60:52,c.type?130:92,c.color,c.lane>=2,false);
+  if(me)vehicle(me.x,py(),56,96,'#f8f9fa',false,true);
+}
+function ui(){
+  const t=T[lang];document.documentElement.lang=lang==='pt'?'pt-MZ':'en';
+  $('#msg').textContent=state==='over'?(result.record?t.rec:t.over)+result.score:state==='pause'?t.paused:t.intro;
+  $('#go').textContent=state==='over'?t.again:state==='pause'?t.cont:t.go;$('#help').textContent=t.help;$('#lang').textContent=lang==='pt'?'EN':'PT';
+  $('#best').textContent=t.best+best();
+  $('#levels').replaceChildren(...t.levels.map((n,i)=>{const b=document.createElement('button');b.textContent=n;b.className=i===level?'on':'';b.onclick=()=>{level=i;store.set('chapa-level',i);if(state!=='menu'){state='menu';reset()}ui()};return b}));
+  $('#menu').hidden=state==='play';
+}
+function end(){
+  const s=Math.floor(score),record=s>best();if(record)store.set('chapa-best-'+level,s);
+  result={score:s,record};state='over';navigator.vibrate?.(200);ui();
+}
+function start(){if(state!=='pause')reset();state='play';document.activeElement.blur();ui()}
+function pause(){if(state==='play'){state='pause';ui()}}
+const move=d=>{if(state==='play')me.lane=Math.max(0,Math.min(3,me.lane+d))};
+$('#go').onclick=start;$('#pause').onclick=pause;
+$('#lang').onclick=()=>{lang=lang==='pt'?'en':'pt';store.set('lang',lang);ui()};
+addEventListener('keydown',e=>{
+  const key=e.key.toLowerCase();
+  if(key==='arrowleft'||key==='a')move(-1);else if(key==='arrowright'||key==='d')move(1);
+  else if(key==='p'||key==='escape')state==='pause'?start():pause();
+  else if((key==='enter'||key===' ')&&state!=='play'&&e.target.tagName!=='BUTTON'){e.preventDefault();start()}
+});
+cv.addEventListener('pointerdown',e=>{const r=cv.getBoundingClientRect();move(e.clientX<r.left+r.width/2?-1:1)});
+document.addEventListener('visibilitychange',()=>document.hidden&&pause());
+function resize(){const r=cv.getBoundingClientRect(),d=Math.min(devicePixelRatio,2);cv.width=r.width*d;cv.height=r.height*d;H=W*r.height/r.width}
+addEventListener('resize',resize);resize();reset();ui();
+let last=performance.now();
+requestAnimationFrame(function loop(now){
+  const dt=Math.min((now-last)/1000,.04);last=now;
+  if(state==='play'){update(dt);$('#score').textContent=Math.floor(score)}
+  draw();requestAnimationFrame(loop);
+});
+</script>
+<a id="dpcredit" href="https://danielpro.dev" target="_blank" rel="noopener" style="position:fixed;left:0;right:0;bottom:6px;z-index:5;text-align:center;font:12px system-ui,sans-serif;color:#ffffff99;text-decoration:none">danielpro.dev · DanielPro Labs</a>
+</body>
+</html>
