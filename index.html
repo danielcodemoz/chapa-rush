@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="pt-MZ">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="description" content="Conduza um chapa em Maputo: apanhe passageiros, ganhe meticais e desvie-se do trânsito.">
 <meta name="author" content="DanielPro"><meta name="theme-color" content="#0a1020">
 <meta property="og:title" content="Chapa Rush"><meta property="og:description" content="Conduza um chapa em Maputo: apanhe passageiros, ganhe meticais e desvie-se do trânsito."><meta property="og:type" content="website">
@@ -30,13 +30,13 @@ h1{font-size:clamp(34px,11vw,52px);line-height:1;color:#ffc43d;font-style:italic
 #horn{position:absolute;right:12px;bottom:12px;border-radius:50%;width:54px;height:54px;padding:0;font-size:22px;background:#000a}
 #miss{font-size:12px;text-align:left;list-style:none;opacity:.85}#skins button{font-size:12px;padding:6px 10px}
 </style>
-</head>
+<style>#wrap{border-inline:1px solid #ffc43d22}#menu{background:linear-gradient(150deg,#0c2433eb,#08111df2);scrollbar-color:#e39b47 #102433;touch-action:pan-y;overscroll-behavior:contain}#menu h1{letter-spacing:-.05em;color:#ffcf6a;text-shadow:0 3px #a44628}#menu #go{color:#08241a;background:linear-gradient(135deg,#65ed9d,#22be80);border-radius:14px;min-height:48px;box-shadow:0 6px 18px #14b37532}#menu button:not(#go){min-height:40px;border-radius:11px}#levels,#routes,#skins{max-width:100%}#skins{border:1px solid #e0a44c44;background:#132e3c;padding:9px;border-radius:14px}#miss{border-top:1px solid #ffda782c;padding:8px;line-height:1.5}#steer{position:absolute;bottom:max(78px,calc(env(safe-area-inset-bottom) + 66px));left:12px;right:12px;display:flex;justify-content:space-between;pointer-events:none}#steer[hidden]{display:none}#steer button{pointer-events:auto;background:#102b3be6;border:1px solid #ffe3aa77;color:#fff;min-height:48px;min-width:52px;padding:0;font-size:36px;line-height:1;border-radius:13px}#fare,#horn{bottom:max(12px,env(safe-area-inset-bottom))}#hud,#bars{flex-wrap:wrap}.pill{font-variant-numeric:tabular-nums}@media(max-height:650px){#menu{justify-content:flex-start;padding-top:65px!important;gap:7px}#menu h1{font-size:32px}#menu #go{padding:9px 30px}}</style></head>
 <body>
 <noscript><p style="padding:24px">É necessário activar o JavaScript.</p></noscript>
 <div id="wrap">
 <canvas id="cv" aria-label="Chapa Rush"></canvas>
-<div id="hud"><span class="pill" id="score">0</span><span class="pill" id="best"></span><button class="pill" id="pause">❚❚</button></div>
-<div id="bars"><span class="pill" id="st"></span><span class="pill" id="fuel"></span></div><div id="toast" aria-live="polite"></div><button id="fare"></button><button id="horn" aria-label="Buzina">📢</button>
+<div id="hud"><span class="pill" id="score">0</span><span class="pill" id="best"></span><button class="pill" id="pause" aria-label="Pause">❚❚</button></div>
+<div id="bars"><span class="pill" id="st"></span><span class="pill" id="fuel"></span></div><div id="toast" aria-live="polite"></div><button id="fare"></button><button id="horn" aria-label="Buzina">📢</button><div id="steer"><button id="left" aria-label="Esquerda">‹</button><button id="right" aria-label="Direita">›</button></div>
 <div id="menu">
 <h1>CHAPA<br>RUSH</h1><p id="msg"></p>
 <div class="row" id="routes"></div>
@@ -201,21 +201,21 @@ function ui(){
     if(!have.includes(i)){if(bank()<k2.p)return;store.set('chapa-bank',bank()-k2.p);store.set('chapa-owned',[...have,i].join(','))}
     skin=i;store.set('chapa-skin',i);ui()})));
   $('#miss').replaceChildren(...t.miss.map((m,i)=>Object.assign(document.createElement('li'),{textContent:(store.get('chapa-m'+i)==='1'?'✅ ':'⬜ ')+m+' ('+MISS[i].pay+' MT)'})));
-  $('#menu').hidden=state==='play';if(state!=='play')$('#toast').textContent='';for(const id of['#fare','#horn','#bars'])$(id).style.visibility=state==='play'?'':'hidden';if(me)hud();engineOn(state==='play');
+  $('#menu').hidden=state==='play';if(state!=='play')$('#toast').textContent='';for(const id of['#fare','#horn','#bars'])$(id).style.visibility=state==='play'?'':'hidden';$('#steer').hidden=state!=='play';$('#pause').setAttribute('aria-label',lang==='pt'?'Pausa':'Pause');$('#horn').setAttribute('aria-label',lang==='pt'?'Buzina':'Horn');$('#left').setAttribute('aria-label',lang==='pt'?'Esquerda':'Left');$('#right').setAttribute('aria-label',lang==='pt'?'Direita':'Right');if(me)hud();engineOn(state==='play');
 }
 function end(why){
   if(state!=='play')return;
   const s=Math.floor(score),record=s>best();if(record)store.set('chapa-best-'+route+'-'+level,s);
   result={score:s,record,mt:earned,fuel:why==='fuel',done:why==='done'};state='over';missions();ui();
 }
-function start(){if(state!=='pause')reset();state='play';try{ac??=new AudioContext();ac.resume()}catch{}document.activeElement.blur();toast(T[lang].stop+stopName());ui()}
+function start(){if(state!=='pause')reset();state='play';try{ac??=new AudioContext();ac.resume()}catch{}document.activeElement?.blur();toast(T[lang].stop+stopName());ui()}
 function pause(){if(state==='play'){state='pause';ui()}}
 const move=d=>{if(state==='play'){const n=Math.max(0,Math.min(3,me.lane+d));if(n!==me.lane){me.lane=n;beep(520,.05,'sine',.08)}}};
-$('#horn').onclick=horn;$('#fare').onclick=collect;$('#snd').onclick=()=>{mute=!mute;store.set('chapa-mute',mute?'1':'0');ui()};
+$('#left').onclick=()=>move(-1);$('#right').onclick=()=>move(1);$('#horn').onclick=horn;$('#fare').onclick=collect;$('#snd').onclick=()=>{mute=!mute;store.set('chapa-mute',mute?'1':'0');ui()};
 $('#go').onclick=start;$('#pause').onclick=pause;
 $('#lang').onclick=()=>{lang=lang==='pt'?'en':'pt';store.set('lang',lang);ui()};
 addEventListener('keydown',e=>{
-  const key=e.key.toLowerCase();
+  if(document.querySelector('dialog[open]'))return;const key=e.key.toLowerCase();if(state==='play'&&['arrowleft','arrowright',' '].includes(key))e.preventDefault();if(e.repeat&&['c','p','escape',' ','enter'].includes(key))return;
   if(key==='c')collect();else if(key==='arrowleft'||key==='a')move(-1);else if(key==='arrowright'||key==='d')move(1);
   else if(key==='p'||key==='escape')state==='pause'?start():pause();
   else if(key===' '&&state==='play'){e.preventDefault();horn()}
@@ -229,7 +229,7 @@ let last=performance.now();
 requestAnimationFrame(function loop(now){
   const dt=Math.min((now-last)/1000,.04);last=now;
   if(state==='play'){update(dt);hud();if(engine)engine.o.frequency.value=45+25*k}
-  draw();requestAnimationFrame(loop);
+  if(!document.hidden)draw();requestAnimationFrame(loop);
 });
 </script>
 <style>
@@ -244,7 +244,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 const en=()=>d.documentElement.lang==='en';
 const box=d.createElement('span');box.className='sx';
 const mk=(t,l,f)=>{const b=d.createElement('button');b.type='button';b.textContent=t;b.title=l;b.setAttribute('aria-label',l);b.onclick=f;box.append(b);return b};
-mk('?','Ajuda / Help',()=>{h.querySelector('h2').textContent=I.title;h.querySelector('ul').replaceChildren(...(en()?I.en:I.pt).map(x=>Object.assign(d.createElement('li'),{textContent:x})));h.showModal()});
+mk('?','Ajuda / Help',()=>{h.querySelector('h2').textContent=I.title;h.querySelector('ul').replaceChildren(...(en()?I.en:I.pt).map(x=>Object.assign(d.createElement('li'),{textContent:x})));pause();h.showModal()});
 const sh=mk('⤴','Partilhar / Share',async()=>{try{if(navigator.share)await navigator.share({title:I.title,url:location.href});else{await navigator.clipboard.writeText(location.href);sh.textContent='✓';setTimeout(()=>sh.textContent='⤴',1500)}}catch{}});
 if(d.fullscreenEnabled)mk('⛶','Ecrã inteiro / Fullscreen',()=>d.fullscreenElement?d.exitFullscreen():d.documentElement.requestFullscreen());
 d.querySelector('#lang').after(box);
