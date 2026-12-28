@@ -30,7 +30,10 @@ h1{font-size:clamp(34px,11vw,52px);line-height:1;color:#ffc43d;font-style:italic
 #horn{position:absolute;right:12px;bottom:12px;border-radius:50%;width:54px;height:54px;padding:0;font-size:22px;background:#000a}
 #miss{font-size:12px;text-align:left;list-style:none;opacity:.85}#skins button{font-size:12px;padding:6px 10px}
 </style>
-<style>#wrap{border-inline:1px solid #ffc43d22}#menu{background:linear-gradient(150deg,#0c2433eb,#08111df2);scrollbar-color:#e39b47 #102433;touch-action:pan-y;overscroll-behavior:contain}#menu h1{letter-spacing:-.05em;color:#ffcf6a;text-shadow:0 3px #a44628}#menu #go{color:#08241a;background:linear-gradient(135deg,#65ed9d,#22be80);border-radius:14px;min-height:48px;box-shadow:0 6px 18px #14b37532}#menu button:not(#go){min-height:40px;border-radius:11px}#levels,#routes,#skins{max-width:100%}#skins{border:1px solid #e0a44c44;background:#132e3c;padding:9px;border-radius:14px}#miss{border-top:1px solid #ffda782c;padding:8px;line-height:1.5}#steer{position:absolute;bottom:max(78px,calc(env(safe-area-inset-bottom) + 66px));left:12px;right:12px;display:flex;justify-content:space-between;pointer-events:none}#steer[hidden]{display:none}#steer button{pointer-events:auto;background:#102b3be6;border:1px solid #ffe3aa77;color:#fff;min-height:48px;min-width:52px;padding:0;font-size:36px;line-height:1;border-radius:13px}#fare,#horn{bottom:max(12px,env(safe-area-inset-bottom))}#hud,#bars{flex-wrap:wrap}.pill{font-variant-numeric:tabular-nums}@media(max-height:650px){#menu{justify-content:flex-start;padding-top:65px!important;gap:7px}#menu h1{font-size:32px}#menu #go{padding:9px 30px}}</style></head>
+<style>#wrap{border-inline:1px solid #ffc43d22}#menu{background:linear-gradient(150deg,#0c2433eb,#08111df2);scrollbar-color:#e39b47 #102433;touch-action:pan-y;overscroll-behavior:contain}#menu h1{letter-spacing:-.05em;color:#ffcf6a;text-shadow:0 3px #a44628}#menu #go{color:#08241a;background:linear-gradient(135deg,#65ed9d,#22be80);border-radius:14px;min-height:48px;box-shadow:0 6px 18px #14b37532}#menu button:not(#go){min-height:40px;border-radius:11px}#levels,#routes,#skins{max-width:100%}#skins{border:1px solid #e0a44c44;background:#132e3c;padding:9px;border-radius:14px}#miss{border-top:1px solid #ffda782c;padding:8px;line-height:1.5}#steer{position:absolute;bottom:max(78px,calc(env(safe-area-inset-bottom) + 66px));left:12px;right:12px;display:flex;justify-content:space-between;pointer-events:none}#steer[hidden]{display:none}#steer button{pointer-events:auto;background:#102b3be6;border:1px solid #ffe3aa77;color:#fff;min-height:48px;min-width:52px;padding:0;font-size:36px;line-height:1;border-radius:13px}#fare,#horn{bottom:max(12px,env(safe-area-inset-bottom))}#hud,#bars{flex-wrap:wrap}.pill{font-variant-numeric:tabular-nums}@media(max-height:650px){#menu{justify-content:flex-start;padding-top:65px!important;gap:7px}#menu h1{font-size:32px}#menu #go{padding:9px 30px}}</style><style>
+#journey{width:min(340px,92%);text-align:left;background:#07151dbc;color:#f3fcff;border:1px solid #47606e;border-radius:14px;font-size:13px;flex-shrink:0}#journey summary{cursor:pointer;padding:11px 14px;font-weight:700}#journey ol{margin:0 18px 14px 24px;list-style:none;border-left:2px solid #427181;padding:0}#journey li{padding:4px 0}#journey li:before{content:'';display:inline-block;border:2px solid #8caebd;background:#0b2031;border-radius:50%;width:8px;height:8px;margin:0 12px 0 -7px}#journey li.next{color:#ffcb60;font-weight:bold}#journey li.next:before{background:#ffcb60;border-color:#ffcb60}#journey [aria-current]:before{background:#65ecc7}
+</style>
+</head>
 <body>
 <noscript><p style="padding:24px">É necessário activar o JavaScript.</p></noscript>
 <div id="wrap">
@@ -41,6 +44,7 @@ h1{font-size:clamp(34px,11vw,52px);line-height:1;color:#ffc43d;font-style:italic
 <h1>CHAPA<br>RUSH</h1><p id="msg"></p>
 <div class="row" id="routes"></div>
 <p id="rinfo"></p>
+    <details id="journey"><summary></summary><ol></ol></details>
 <div class="row" id="levels"></div>
 <button id="go"></button>
 <div class="row" id="skins"></div>
@@ -196,6 +200,17 @@ function ui(){
   const have=owned();
   $('#routes').replaceChildren(...ROUTES.map((r,i)=>{const b=btn((i>unlocked()?'🔒 ':'')+r.name,i===route,()=>{route=i;store.set('chapa-route',i);state='menu';reset();ui()});b.disabled=i>unlocked();if(b.disabled)b.title=t.locked;return b}));
   $('#rinfo').textContent=t.rinfo(R0().stops.length,R0().fare);
+  const trip=$('#journey');
+  const current=state==='menu'?0:stopN;
+  trip.querySelector('summary').textContent=(lang==='pt'?'Ver paragens':'View stops')+' · '+R0().name;
+  trip.querySelector('ol').replaceChildren(...R0().stops.map((name,i)=>{
+    const item=document.createElement('li');
+    const next=i===current+1 && !(over && result?.done);
+    item.textContent=name+(next?(lang==='pt'?' · Próxima':' · Next'):'');
+    if(i===current)item.setAttribute('aria-current','step');
+    if(next)item.className='next';
+    return item;
+  }));
   const label=document.createElement('b');label.style.width='100%';label.textContent=t.bank+bank()+' MT';
   $('#skins').replaceChildren(label,...SKINS.map((k2,i)=>btn(t.skins[i]+(have.includes(i)?'':' · '+k2.p),i===skin,()=>{
     if(!have.includes(i)){if(bank()<k2.p)return;store.set('chapa-bank',bank()-k2.p);store.set('chapa-owned',[...have,i].join(','))}
