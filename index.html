@@ -40,6 +40,11 @@ h1{font-size:clamp(34px,11vw,52px);line-height:1;color:#ffc43d;font-style:italic
 @media(pointer:coarse){button:not(.cell){min-height:40px}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}button,a,input{transition:none!important}}
 </style>
+<style>
+#steer[hidden],#menu[hidden]{display:none!important}#pause:disabled{visibility:hidden}#menu button:focus-visible,#menu summary:focus-visible,#wrap button:focus-visible{outline:3px solid #fece58;outline-offset:2px}
+#menu button[aria-pressed=true]{box-shadow:inset 0 0 0 2px #ffdb75}
+#steer button,#horn,#fare,#pause{touch-action:manipulation;min-width:44px;min-height:44px}#cv{touch-action:none}#journey li[aria-current=step]{font-weight:800;text-decoration:underline;text-underline-offset:4px}#menu{overscroll-behavior:contain;scroll-padding-block:38px}#score{font-variant-numeric:tabular-nums}
+</style>
 </head>
 <body>
 <noscript><p style="padding:24px">É necessário activar o JavaScript.</p></noscript>
@@ -67,7 +72,11 @@ en:{intro:'Drive the chapa through the streets of Maputo!',go:'Start',again:'Pla
 const LV=[{k0:.8,k1:1.15,gap:1.25,max:1},{k0:1,k1:1.4,gap:1,max:2},{k0:1.1,k1:1.65,gap:.95,max:3}];
 const $=s=>document.querySelector(s),cv=$('#cv'),g=cv.getContext('2d');
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
-let lang=store.get('lang')||'pt',level=+(store.get('chapa-level')??1),state='menu',H=700,result=null;
+function indexOfSetting(key,items,fallback=0){
+  const value=Number(store.get(key)??fallback);
+  return Number.isInteger(value)&&value>=0&&value<items.length ? value : fallback;
+}
+let lang=store.get('lang')==='en'?'en':'pt',level=+(store.get('chapa-level')??1),state='menu',H=700,result=null;
 const W=400,LW=90,laneX=i=>20+LW*i+LW/2,R=n=>Math.random()*n|0;
 let me,cars,folk,items,stopAt,score,world,nextRow,safe,k,road=0,lives,fuel,riders,shield,hurt,stops,stopN,rain,earned,shake=0;
 // rotas inspiradas em Maputo (simplificadas); as tarifas são valores do jogo
@@ -77,7 +86,7 @@ const ROUTES=[
  {name:'Baixa – Zimpeto',stops:['Baixa','Alto Maé','Xipamanine','Aeroporto','Benfica','Jardim','Missão Roque','Zimpeto'],fare:25,side:'#b5835a',tree:'#557a2b'},
  {name:'Museu – Magoanine',stops:['Museu','OMM','Praça dos Heróis','Maxaquene','Hulene','Laulane','Mahotas','Magoanine','Zimpeto'],fare:30,side:'#a8765a',tree:'#3d6b35'}];
 let route=+(store.get('chapa-route')||0),unpaid=0;
-const unlocked=()=>+(store.get('chapa-unlocked')||0),R0=()=>ROUTES[route];
+const unlocked=()=>indexOfSetting('chapa-unlocked',ROUTES),R0=()=>ROUTES[route];
 const stopName=()=>R0().stops[Math.min(stopN+1,R0().stops.length-1)];
 function collect(){
   if(state!=='play'||!unpaid)return;const pay=unpaid*R0().fare;earned+=pay;score+=unpaid*15;unpaid=0;
@@ -95,7 +104,11 @@ function engineOn(on){
   engine.g.gain.value=on&&!mute?.06:0;engine.o.frequency.value=45+25*k;
 }
 const horn=()=>{beep(440,.28,'square',.14);beep(554,.28,'square',.1)};
-function reset(){route=Math.min(route,unlocked());me={lane:1,x:laneX(1)};cars=[];folk=[];items=[];score=0;world=0;nextRow=2.2;safe=1;k=LV[level].k0;lives=3;fuel=100;riders=0;shield=0;hurt=0;stops=0;stopN=0;unpaid=0;stopAt=14;rain=false;earned=0}
+function reset(){
+  if(!Number.isInteger(level)||!LV[level])level=1;
+  if(!Number.isInteger(skin)||!SKINS[skin])skin=0;
+  if(!Number.isInteger(route)||!ROUTES[route])route=0;
+  route=Math.min(route,unlocked());me={lane:1,x:laneX(1)};cars=[];folk=[];items=[];score=0;world=0;nextRow=2.2;safe=1;k=LV[level].k0;lives=3;fuel=100;riders=0;shield=0;hurt=0;stops=0;stopN=0;unpaid=0;stopAt=14;rain=false;earned=0}
 function spawn(){
   const L=LV[level];
   while(nextRow<world+3){
@@ -202,7 +215,7 @@ function ui(){
   $('#msg').textContent=over?(result.fuel?t.fuelm:result.done?t.done2:'')+(result.record?t.rec:t.over)+result.score+' · '+result.mt+' MT':state==='pause'?t.paused:t.intro;
   $('#go').textContent=over?t.again:state==='pause'?t.cont:t.go;$('#howto').textContent=t.help;$('#lang').textContent=lang==='pt'?'EN':'PT';$('#snd').textContent=mute?t.off:t.on;
   $('#best').textContent=t.best+best();
-  const btn=(n,on,f)=>{const b=document.createElement('button');b.textContent=n;b.className=on?'on':'';b.onclick=f;return b};
+  const btn=(n,on,f)=>{const b=document.createElement('button');b.textContent=n;b.setAttribute('aria-pressed',String(on));b.className=on?'on':'';b.onclick=f;return b};
   $('#levels').replaceChildren(...t.levels.map((n,i)=>btn(n,i===level,()=>{level=i;store.set('chapa-level',i);state='menu';reset();ui()})));
   const have=owned();
   $('#routes').replaceChildren(...ROUTES.map((r,i)=>{const b=btn((i>unlocked()?'🔒 ':'')+r.name,i===route,()=>{route=i;store.set('chapa-route',i);state='menu';reset();ui()});b.disabled=i>unlocked();if(b.disabled)b.title=t.locked;return b}));
@@ -223,6 +236,8 @@ function ui(){
     if(!have.includes(i)){if(bank()<k2.p)return;store.set('chapa-bank',bank()-k2.p);store.set('chapa-owned',[...have,i].join(','))}
     skin=i;store.set('chapa-skin',i);ui()})));
   $('#miss').replaceChildren(...t.miss.map((m,i)=>Object.assign(document.createElement('li'),{textContent:(store.get('chapa-m'+i)==='1'?'✅ ':'⬜ ')+m+' ('+MISS[i].pay+' MT)'})));
+  $('#pause').disabled=state!=='play';
+  $('#snd').setAttribute('aria-pressed',String(!mute));
   $('#menu').hidden=state==='play';if(state!=='play')$('#toast').textContent='';for(const id of['#fare','#horn','#bars'])$(id).style.visibility=state==='play'?'':'hidden';$('#steer').hidden=state!=='play';$('#pause').setAttribute('aria-label',lang==='pt'?'Pausa':'Pause');$('#horn').setAttribute('aria-label',lang==='pt'?'Buzina':'Horn');$('#left').setAttribute('aria-label',lang==='pt'?'Esquerda':'Left');$('#right').setAttribute('aria-label',lang==='pt'?'Direita':'Right');if(me)hud();engineOn(state==='play');
 }
 function end(why){
@@ -231,21 +246,30 @@ function end(why){
   result={score:s,record,mt:earned,fuel:why==='fuel',done:why==='done'};state='over';missions();ui();
 }
 function start(){if(state!=='pause')reset();state='play';try{ac??=new AudioContext();ac.resume()}catch{}document.activeElement?.blur();toast(T[lang].stop+stopName());ui()}
-function pause(){if(state==='play'){state='pause';ui()}}
+function pause(){
+  if(state!=='play')return;
+  state='pause';ui();
+  if(!document.hidden)$('#go').focus({preventScroll:true});
+}
 const move=d=>{if(state==='play'){const n=Math.max(0,Math.min(3,me.lane+d));if(n!==me.lane){me.lane=n;beep(520,.05,'sine',.08)}}};
 $('#left').onclick=()=>move(-1);$('#right').onclick=()=>move(1);$('#horn').onclick=horn;$('#fare').onclick=collect;$('#snd').onclick=()=>{mute=!mute;store.set('chapa-mute',mute?'1':'0');ui()};
 $('#go').onclick=start;$('#pause').onclick=pause;
 $('#lang').onclick=()=>{lang=lang==='pt'?'en':'pt';store.set('lang',lang);ui()};
 addEventListener('keydown',e=>{
-  if(document.querySelector('dialog[open]'))return;const key=e.key.toLowerCase();if(state==='play'&&['arrowleft','arrowright',' '].includes(key))e.preventDefault();if(e.repeat&&['c','p','escape',' ','enter'].includes(key))return;
+  if(e.altKey||e.ctrlKey||e.metaKey||document.querySelector('dialog[open]'))return;
+  const key=e.key.toLowerCase();
+  if(state!=='play'&&e.target.closest('button,summary,a,input,select')&&['enter',' '].includes(key))return;
+  if(e.repeat&&['a','d','arrowleft','arrowright'].includes(key))return;
+  if(state==='play'&&['arrowleft','arrowright',' '].includes(key))e.preventDefault();if(e.repeat&&['c','p','escape',' ','enter'].includes(key))return;
   if(key==='c')collect();else if(key==='arrowleft'||key==='a')move(-1);else if(key==='arrowright'||key==='d')move(1);
   else if(key==='p'||key==='escape')state==='pause'?start():pause();
   else if(key===' '&&state==='play'){e.preventDefault();horn()}
   else if((key==='enter'||key===' ')&&state!=='play'&&e.target.tagName!=='BUTTON'){e.preventDefault();start()}
 });
-cv.addEventListener('pointerdown',e=>{const r=cv.getBoundingClientRect();move(e.clientX<r.left+r.width/2?-1:1)});
+cv.addEventListener('pointerdown',e=>{if(!e.isPrimary||e.button!==0)return;const r=cv.getBoundingClientRect();move(e.clientX<r.left+r.width/2?-1:1)});
 document.addEventListener('visibilitychange',()=>document.hidden&&pause());
 function resize(){const r=cv.getBoundingClientRect(),d=Math.min(devicePixelRatio,2);cv.width=r.width*d;cv.height=r.height*d;H=W*r.height/r.width}
+addEventListener('blur',pause);
 addEventListener('resize',resize);resize();reset();ui();
 let last=performance.now();
 requestAnimationFrame(function loop(now){
